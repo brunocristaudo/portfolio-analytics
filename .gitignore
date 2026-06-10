@@ -1,5 +1,6 @@
 # Dati personali - non caricare mai
 data/
+!data/isin_ticker.csv
 
 # Cache rigenerabile
 cache/
