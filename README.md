@@ -3,7 +3,7 @@
 A personal tool to track and analyze the performance of an equity portfolio,
 benchmarked against the S&P 500 Total Return index.
 
-Built in Python with pandas and numpy. Input data comes from Fineco bank statements,
+Built in Python with pandas and numpy. Input data comes from Fineco Bank statements,
 market prices from Yahoo Finance.
 
 ---
@@ -13,9 +13,9 @@ market prices from Yahoo Finance.
 ```
 portfolio_analytics/
 │
-├── data/                        ← Input files (do not share publicly)
+├── data/                        ← Input files (not tracked in Git — private)
 │   ├── Lista_Titoli.xlsx        ← Transaction history exported from Fineco
-│   ├── isin_ticker.csv          ← ISIN → Yahoo Finance ticker mapping
+│   ├── isin_ticker.csv          ← ISIN → ticker → currency mapping
 │   └── external_cashflows.csv  ← External deposits and withdrawals
 │
 ├── cache/                       ← Prices downloaded from Yahoo (regenerable)
@@ -55,22 +55,44 @@ portfolio_analytics/
 
 ### 1. Prepare the input files
 
-**`data/isin_ticker.csv`** — maps each security from its ISIN to its Yahoo Finance ticker:
+**`data/isin_ticker.csv`** — maps each security from its ISIN to its Yahoo Finance
+ticker and its listing currency:
+
 ```
-isin,ticker
-IE0031442068,IUSA.MI
-US0378331005,AAPL
+isin,ticker,currency
+IE0031442068,IUSA.MI,EUR
+IE00B6R52259,ISAC.MI,EUR
+US0378331005,AAPL,USD
+US9497461015,WFC,USD
 ```
-To find the correct ticker: go to [finance.yahoo.com](https://finance.yahoo.com),
-search by security name or ISIN, and use the symbol shown.
+
+Three columns are required:
+
+| Column | Description |
+|---|---|
+| `isin` | The security's ISIN code (find it on your broker or on justetf.com) |
+| `ticker` | The Yahoo Finance ticker symbol (search at finance.yahoo.com) |
+| `currency` | The currency in which the security is quoted (`EUR` or `USD`) |
+
+**How to find the right ticker on Yahoo Finance:**
+go to [finance.yahoo.com](https://finance.yahoo.com), search by ISIN or security name,
+and use the symbol shown. For ETFs listed on Borsa Italiana, the ticker ends in `.MI`
+(e.g. `ISAC.MI`). For ETFs listed on Xetra, it ends in `.DE` (e.g. `SPYD.DE`).
+
+**How to determine the currency:**
+- Securities with tickers ending in `.MI` or `.DE` are priced in EUR
+- US stocks and ETFs with no exchange suffix (e.g. `AAPL`, `WFC`) are priced in USD
+- When in doubt, check the security's quote page on Yahoo Finance
 
 **`data/external_cashflows.csv`** — every deposit or withdrawal on the account:
+
 ```
 date,amount_eur,type
 2020-09-16,3000,DEPOSIT
 2021-03-01,2000,DEPOSIT
 2022-01-10,-500,WITHDRAWAL
 ```
+
 Deposits = positive numbers. Withdrawals = negative numbers.
 The `type` column is optional but recommended for readability.
 
@@ -81,18 +103,31 @@ carried forward to the first available trading day.
 **`data/Lista_Titoli.xlsx`** — exported directly from Fineco:
 Go to "Dossier Titoli" → "Movimenti" → export to Excel.
 
+> **Note:** the `data/` folder is excluded from Git (see `.gitignore`) because it
+> contains personal transaction data. Each user must create their own input files.
+
 ### 2. Run the program
 
 ```bash
 python -m src.main
 ```
 
-### 3. Refresh data
+### 3. Refresh market data
 
 ```bash
 rm cache/prices_close.parquet cache/fx_to_eur.parquet
 python -m src.main
 ```
+
+### 4. Adding a new security
+
+When you buy a stock or ETF that is not yet in the portfolio:
+
+1. Add the transaction rows to `data/Lista_Titoli.xlsx` (as exported by Fineco)
+2. Add a new row to `data/isin_ticker.csv` with the ISIN, ticker, and currency
+3. Clear the cache and re-run (step 3 above)
+
+No code changes are needed.
 
 ---
 
@@ -177,7 +212,7 @@ rather than collapsing everything into a single number for the full period.
 |---|---|
 | `rolling_sharpe_180d` | Periods of strong/weak risk-adjusted performance. |
 | `rolling_vol_port_180d` | High/low volatility regimes in the portfolio. |
-| `rolling_vol_bench_180d` — | S&P 500 volatility over the same period (for comparison). |
+| `rolling_vol_bench_180d` | S&P 500 volatility over the same period (for comparison). |
 | `rolling_beta_180d` | Whether the portfolio is becoming more or less market-sensitive over time. |
 
 ---
@@ -227,6 +262,11 @@ accumulated and assigned to the first available trading day.
 
 **Dividends**: cash dividends increase the portfolio's cash balance. If Fineco
 reinvests them automatically they appear as BUY transactions — both cases are handled correctly.
+
+**Currency handling**: each security's listing currency is read from the `currency`
+column in `isin_ticker.csv`. USD-priced securities are converted to EUR daily using
+the EUR/USD exchange rate downloaded from Yahoo Finance (`EURUSD=X`). All portfolio
+calculations are performed in EUR.
 
 ---
 
